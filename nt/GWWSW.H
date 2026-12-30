@@ -1,0 +1,29 @@
+/*  Message-number definitions derived from "GWWSW.MSG"  */
+
+#define LEVEL3      0
+#define SWREG       1
+#define LEVEL6      2
+#define ESHIP       3
+#define GFULL       4
+#define GMORN       5
+#define TGABKS      6
+#define RSOON       7
+#define WELCOM      8
+#define WELCBK      9
+#define TOPTEN     10
+#define TTENLINE   11
+#define BADGNO     12
+#define GBUSY      13
+#define GMFULL     14
+#define BADNUM     15
+#define ALLACT     16
+#define UMARK      17
+#define BACKL      18
+#define INTOP      19
+#define TITLO      20
+#define RIP        21
+#define CUP        22
+#define PLSCR      23
+#define SWLINE     24
+#define HELP       25
+#define INST       26
