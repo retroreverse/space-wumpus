@@ -54,44 +54,44 @@
 #define CODE_MATCHES     4
 
 struct player_record {             /* GWWSWPLY.DAT, GWWSWHI.DAT (106 bytes)    */
-     char userid[UIDSIZ];
-     char score[NUMBER_SIZE];
-     char games[NUMBER_SIZE];
-     char alias[ALIAS_SIZE];
+     char userid[UIDSIZ]; /* +0x00 BBS user ID used as the record key. */
+     char score[NUMBER_SIZE]; /* +0x1E Lifetime kills stored as decimal text. */
+     char games[NUMBER_SIZE]; /* +0x26 Games played stored as decimal text. */
+     char alias[ALIAS_SIZE]; /* +0x2E Ship name saved with the player's totals. */
 };
 
 struct session {                   /* volatile data of a user in the module    */
      char changed;                 /*   'y': score to be saved                 */
      char is_new;                  /*   'y': no record in the player file yet  */
-     char alias[ALIAS_SIZE];
+     char alias[ALIAS_SIZE]; /* Ship name used in the current session. */
      unsigned games;               /*   games played                           */
      int game;                     /*   game and ship of a user in a game      */
-     int status;
-     int slot;
+     int status; /* Lounge, queued or playing state of the caller. */
+     int slot; /* Index of the caller's ship within the game. */
      int starting;                 /*   1: first message after the screen      */
-     unsigned long score;
-     int stage;
-     char display[DISPLAY_ROWS][DISPLAY_WIDTH];
-     struct player_record record;
+     unsigned long score; /* Lifetime score kept in numeric form while connected. */
+     int stage; /* Next action for the caller's in-game status callback. */
+     char display[DISPLAY_ROWS][DISPLAY_WIDTH]; /* Rows of cached screen text. */
+     struct player_record record; /* Backing database record for the caller. */
 };
 
 struct ship {
-     char name[ALIAS_SIZE];
-     int x;
-     int y;
-     int alive;
+     char name[ALIAS_SIZE]; /* Name presented to the other pilots. */
+     int x; /* Column on the wrapping game grid. */
+     int y; /* Row on the wrapping game grid. */
+     int alive; /* Whether the ship is still in play. */
      unsigned score;               /*   ships destroyed in this game           */
      int channel;                  /*   user number, NO_CHANNEL for a robot    */
-     int kind;
+     int kind; /* Empty, robot or human ship slot. */
      char moved;                   /*   set, but never read                    */
      char redraw;                  /*   set, but never read                    */
 };
 
 struct game {
-     int state;
+     int state; /* Free, waiting or running state of the game. */
      unsigned seconds;             /*   until the start                        */
-     unsigned best_score;
-     int ships_left;
+     unsigned best_score; /* Highest kill total reached in this game. */
+     int ships_left; /* Number of ships still alive. */
      int grid[GRID_CELLS];         /*   ' ' or the letter of a ship            */
-     struct ship ships[PLAYERS];
+     struct ship ships[PLAYERS]; /* Ship slots corresponding to map markers A through Z. */
 };

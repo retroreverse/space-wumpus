@@ -42,7 +42,7 @@ void game_status(void);
 void wumpus_hangup(void);
 void wumpus_shutdown(void);
 
-struct module wumpus_module = {
+struct module wumpus_module = { /* BBS lifecycle, input and output callbacks. */
      "",                           /* the name comes from GWWSW.MDF            */
      NULL,
      lounge_input,
@@ -55,9 +55,9 @@ struct module wumpus_module = {
      wumpus_shutdown
 };
 
-char blank_row[] = "                                 ";
+char blank_row[] = "                                 "; /* Space padding for the ANSI display. */
 
-char *robot_names[PLAYERS] = {
+char *robot_names[PLAYERS] = { /* Ship names assigned to robot pilots in order. */
      "Nostromo", "Observer", "Starlost", "Spaceship Warlock", "Dark Star", "Enterprise", "Entrepid",
      "Forrestal", "Jupiter 7", "Friendship", "Voyager", "Mariner", "Suzy Q", "Millenium Falcon",
      "Sitting Duck", "Cosmic Rage", "Astral Venus", "Eagle", "Argus", "Cosmic Avenger",
@@ -65,44 +65,45 @@ char *robot_names[PLAYERS] = {
 };
 
 char clear_screen[] = "\33[40;37;0m\33[2J";           /* not used */
-char red[] = "\33[31;1m";
-char green[] = "\33[32;1m";
-char yellow[] = "\33[33;1m";
+char red[] = "\33[31;1m"; /* Bright red ANSI foreground sequence. */
+char green[] = "\33[32;1m"; /* Bright green ANSI foreground sequence. */
+char yellow[] = "\33[33;1m"; /* Bright yellow ANSI foreground sequence. */
 char dark_green[] = "\33[32;0m";      /* not used */
-char white[] = "\33[37;1m";
-char blue[] = "\33[34;1m";
+char white[] = "\33[37;1m"; /* Bright white ANSI foreground sequence. */
+char blue[] = "\33[34;1m"; /* Bright blue ANSI foreground sequence. */
 
-FILE *messages;
-BTVFILE *top_ten_file;
-BTVFILE *player_file;
-int module_number;
-int lounge[MAX_CHANNELS];
+FILE *messages; /* Space Wumpus message catalog. */
+BTVFILE *top_ten_file; /* Btrieve file holding the top-ten ranking. */
+BTVFILE *player_file; /* Btrieve file holding pilot records by user ID. */
+int module_number; /* BBS state number assigned to Space Wumpus. */
+int lounge[MAX_CHANNELS]; /* Channel number occupying each lounge slot. */
 int empty_output;                  /* btuoba() of a channel with nothing to send */
-struct game games[GAMES];
-struct session *session;
-struct session *other;
-struct session *starter;
-struct usracc *account;
-int save_delay;
-int next_robot_name;
-unsigned chosen_game;
-int view_slot;
+struct game games[GAMES]; /* Shared game slots and their grids. */
+struct session *session; /* Volatile game data for the selected caller. */
+struct session *other; /* Volatile game data for a second caller. */
+struct session *starter; /* Session of the human pilot being added to a starting game. */
+struct usracc *account; /* BBS account whose player record is being accessed. */
+int save_delay; /* Seconds between top-ten saves. */
+int next_robot_name; /* Next entry to use from the robot name list. */
+unsigned chosen_game; /* Game slot selected for a pending join or start. */
+int view_slot; /* Ship slot for the caller's status display. */
 int view_game;                     /* game and ship of the user in game_status */
 struct player_record top_ten[TOP_TEN+1];     /* the last one is work space     */
-struct player_record *record;
-char top_ten_changed;
-char counting_down;
-char text[200];
-char keys[5];
-char view_line[200];
-char moving_robots;
+struct player_record *record; /* Player record selected for the current database operation. */
+char top_ten_changed; /* Whether the ranking needs to be written to disk. */
+char counting_down; /* Whether the match-start timer is active. */
+char text[200]; /* Work buffer for game or lounge messages. */
+char keys[5]; /* Buffer for a human pilot's pending keystroke. */
+char view_line[200]; /* Work buffer for a line of the ANSI display. */
+char moving_robots; /* Whether the robot movement timer is active. */
 char checking_lounge;              /* 'y' while the timer routine is running   */
-char lounge_userids[MAX_CHANNELS][UIDSIZ];
-char release[5];
-int registration_level;
+char lounge_userids[MAX_CHANNELS][UIDSIZ]; /* Account names indexed by lounge slot. */
+char release[5]; /* Module version string. */
+int registration_level; /* Current registration state. */
 int licensed_channels;             /* set, but never read                     */
 char activation_code[58];           /* the last one here is the first in the DLL */
 
+/* Load the lounge configuration and score data and register the game callbacks. */
 void EXPORT init__phot(void)
 {
      unsigned i, j;
@@ -153,6 +154,7 @@ void EXPORT init__phot(void)
      rstmbk();
 }
 
+/* Read the configured registration status and set the module's limits. */
 void check_registration(void)
 {
      char scramble[] = SCRAMBLE_TEXT;
@@ -267,6 +269,7 @@ void check_registration(void)
      }
 }
 
+/* Send a marked screen update without appending the usual prompt. */
 int pass_screen_message(void)
 {
      int done = 0;
@@ -281,19 +284,21 @@ int pass_screen_message(void)
      return(done);
 }
 
+/* Position the ANSI cursor at a column and row of the display. */
 void move_cursor(int column, int row)
 {
-     char sequence[16];
+     char sequence[16]; /* ANSI cursor-position sequence. */
 
      strcpy(sequence, spr("\33[%d;%dH", row, column));
      prf(sequence);
 }
 
+/* Test whether the current player's score qualifies for the ranking. */
 int made_top_ten(void)             /* call only if better than the last one    */
 {
      unsigned i;
      int made;
-     unsigned long listed;
+     unsigned long listed; /* Numeric score parsed from a ranking entry. */
 
      for (i = 0; i < TOP_TEN; i++) {
           if (sameas(top_ten[i].userid, account->userid)) {
@@ -313,6 +318,7 @@ int made_top_ten(void)             /* call only if better than the last one    *
      return(made);
 }
 
+/* Insert the current player's score into the ranking and mark it for saving. */
 void add_to_top_ten(void)
 {
      int i, j;
@@ -345,6 +351,7 @@ void add_to_top_ten(void)
      top_ten_changed = 1;          /* Original: the test is for 'y'            */
 }
 
+/* Write changed high scores to the top-ten database. */
 void save_top_ten(void)
 {
      int i;
@@ -362,12 +369,14 @@ void save_top_ten(void)
      }
 }
 
+/* Save changed high scores and schedule the next save. */
 void save_top_ten_timer(void)
 {
      save_top_ten();
      rtkick(save_delay, save_top_ten_timer);
 }
 
+/* Print the ranking to the caller in the lounge. */
 void show_top_ten(void)
 {
      int i;
@@ -382,6 +391,7 @@ void show_top_ten(void)
      rstmbk();
 }
 
+/* Write the current player's totals to the player database. */
 void save_player(void)
 {
      char number[10];
@@ -407,6 +417,7 @@ void save_player(void)
      }
 }
 
+/* List the callers currently in the lounge. */
 void list_users(void)
 {
      int i;
@@ -426,6 +437,7 @@ void list_users(void)
      prf("%s is lounging around.\n", session->alias);
 }
 
+/* Broadcast buffered output to the other callers in the lounge. */
 void tell_lounge(void)             /* send prfbuf to the others in the lounge  */
 {
      int i;
@@ -441,6 +453,7 @@ void tell_lounge(void)             /* send prfbuf to the others in the lounge  *
      clrprf();
 }
 
+/* Load the caller's score and ship name from the player database. */
 void load_player(void)
 {
      setbtv(player_file);
@@ -460,6 +473,7 @@ void load_player(void)
      rstbtv();
 }
 
+/* Remove the caller's ship from a game that is waiting to start. */
 void leave_queue(void)
 {
      if (session->status == IN_QUEUE) {
@@ -471,6 +485,7 @@ void leave_queue(void)
      }
 }
 
+/* Remove the caller from the lounge roster. */
 void leave_lounge(void)
 {
      int i;
@@ -482,6 +497,7 @@ void leave_lounge(void)
      }
 }
 
+/* Claim an empty ship slot and initialize it for a human pilot or a robot. */
 void take_ship(int game, int slot, int kind)
 {
      if (games[game].ships[slot].kind == SHIP_NONE) {
@@ -504,6 +520,7 @@ void take_ship(int game, int slot, int kind)
      }
 }
 
+/* Assign the current caller to a free ship in the waiting game. */
 void join_game(int game, int slot)
 {
      session->game = game;
@@ -514,11 +531,12 @@ void join_game(int game, int slot)
      take_ship(game, slot, SHIP_HUMAN);
 }
 
+/* Prepare the game grid and begin the match. */
 void start_game(int game)
 {
      unsigned i, j, k;             /* i is also a flag and a grid position     */
      int channel_number;
-     int humans = 0;
+     int humans = 0; /* Number of human pilots assigned to the new game. */
 
      next_robot_name = 0;
      for (i = 0; i < PLAYERS; i++) {
@@ -581,6 +599,7 @@ void start_game(int game)
      }
 }
 
+/* Count down the waiting games and start those whose join period has ended. */
 void count_down(void)
 {
      unsigned i;
@@ -603,6 +622,7 @@ void count_down(void)
      }
 }
 
+/* Notify lounge callers that a game is accepting players. */
 void announce_game(void)
 {
      if (games[chosen_game].state == GAME_FREE) {
@@ -618,6 +638,7 @@ void announce_game(void)
      }
 }
 
+/* Remove any callers who have left the lounge and reschedule the check. */
 void check_lounge(void)            /* drop users who are no longer here        */
 {
      int i;
@@ -641,11 +662,12 @@ void check_lounge(void)            /* drop users who are no longer here        *
      }
 }
 
+/* Handle ship naming, lounge chat and game requests from the caller. */
 int lounge_input(void)
 {
      int i, count, busy;
      int again;
-     unsigned soonest;
+     unsigned soonest; /* Shortest outstanding delay before a waiting game starts. */
 
      if (registration_level != UNREGISTERED || channel[usrnum] == 0) {
           again = 1;
@@ -866,6 +888,7 @@ void tell_ship(int game, int slot, char *color)
      rstmbk();
 }
 
+/* Broadcast buffered output to the human pilots in a game. */
 void tell_game(int game, char *color)
 {
      int i;
@@ -875,6 +898,7 @@ void tell_game(int game, char *color)
      }
 }
 
+/* Move one ship on the wrapping grid and resolve any collision. */
 void move_ship(int game, int slot, char key)
 {
      int target, i;
@@ -965,10 +989,11 @@ void move_ship(int game, int slot, char key)
      games[game].grid[games[game].ships[slot].y*GRID_SIDE+games[game].ships[slot].x] = slot+'A';
 }
 
+/* Advance robot ships and schedule their next move. */
 void move_robots(void)
 {
      unsigned i, j;
-     int robots = 0;
+     int robots = 0; /* Number of robot ships found in the active games. */
 
      for (i = 0; i < GAMES; i++) {
           if (games[i].state == GAME_RUNNING) {
@@ -990,12 +1015,13 @@ void move_robots(void)
      }
 }
 
+/* Paint the current player's view of the grid and status area. */
 void draw_screen(void)             /* the scores, and the squares around the ship */
 {
      int dx, dy, y, cell;
-     int row = 3;
+     int row = 3; /* Screen row where the visible grid begins. */
      int x;
-     char square[80];
+     char square[80]; /* Formatted text for a visible grid square. */
 
      prf("\33[s\33[1;24r\33[1;1m");
      move_cursor(72, 11);
@@ -1045,6 +1071,7 @@ void draw_screen(void)             /* the scores, and the squares around the shi
      outprf(usrnum);
 }
 
+/* Advance the current caller's display or handle the end of the match. */
 void game_status(void)
 {
      char key;
@@ -1149,6 +1176,7 @@ void game_status(void)
      rstmbk();
 }
 
+/* Remove the disconnected caller from the lounge or game. */
 void wumpus_hangup(void)
 {
      setmbk(messages);
@@ -1161,6 +1189,7 @@ void wumpus_hangup(void)
      rstmbk();
 }
 
+/* Flush score changes and close the game's databases at shutdown. */
 void wumpus_shutdown(void)
 {
      top_ten_changed = 'y';
