@@ -38,6 +38,7 @@ int qlobtv(int knum) { return dfaQueryLO(knum); }
 int qhibtv(int knum) { return dfaQueryHI(knum); }
 /* Read the current record into the supplied buffer using the given key. */
 void gcrbtv(void *buf, int knum) { dfaAbsRec(buf, knum); }
+/* Try to fetch an exact key match into the caller's buffer. */
 int acqbtv(void *buf, void *key, int knum) { return dfaAcqEQ(buf, key, knum); }
 /* Read the record equal to the key into the caller's buffer. */
 void geqbtv(void *buf, void *key, int knum) { dfaGetEQ(buf, key, knum); }
